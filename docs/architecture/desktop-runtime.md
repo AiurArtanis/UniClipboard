@@ -283,6 +283,8 @@ Desktop loads history in 50-entry cursor pages as the list or grid approaches it
 
 When a replacement query publishes results, the main history list or grid scrolls to the first group header. If the results contain an item that Desktop has requested to reveal, Desktop scrolls that item into view instead.
 
+The history context menu, detail actions, confirmation, and Quick Panel actions label removal as an operation on local history. Removal uses the selected history IDs.
+
 ### History previews
 
 Desktop keeps link-tagged items as text. The list, grid and selected detail use a valid stored `link_preview.v1` annotation for the link preview. Without an annotation, they show the original text. When enrichment updates an item's revision, Desktop refreshes its cached annotation and assets through the local service while retaining the cached clipboard content. See [history enrichment](pipeline.md#asynchronous-history-enrichment).
@@ -666,6 +668,12 @@ where they run. Window navigation, history actions and quick-panel actions read
 the current profile preferences. The tray registers system-wide bindings and
 preserves the previous set if the operating system refuses a replacement.
 Settings > Quick Panel shows the registration result and lets the user retry.
+The unfiltered empty Quick Panel history shows the configured opening shortcut
+using the same formatter as Settings > Shortcuts. Each opening reads the current
+profile configuration. An explicit opening binding takes precedence over the
+platform preset, including an empty binding list. A missing configuration source
+or a disabled binding leaves the hint hidden. The tray reports actual registration
+through Settings > Quick Panel.
 Normal mode keeps shortcuts available after the GUI closes. Lightweight mode
 releases all Desktop registrations when only unicd remains.
 
@@ -677,6 +685,8 @@ Migration reports unsupported bindings. See the [quick-panel contract](../contra
 Enter applies history through the service-coordinated clipboard path, returns keyboard focus to the captured target, and sends one paste chord after both panel windows are hidden. Command+1–9 on macOS and Ctrl+1–9 on Windows select the visible row and use the same paste path. Shift+Enter applies the plain-text representation from a new history item prepared by the service. Command/Ctrl+Enter waits 150 ms after input dispatch and reopens the panel only if the target still owns focus. Copy does not inject keyboard input. The panel opts in to the native adapter in `unicd` on demand. It calls `/v1/desktop/clipboard/apply` and `/v1/desktop/clipboard/match`. Linux sessions that cannot enable a daemon adapter can use the local clipboard under the bounded explicit `/v1/desktop/panel-apply/*` protocol. Local writes that hold managed files use event-driven ownership monitoring and release their leases when the clipboard changes or the local process exits.
 
 Generation cancellation prevents stale clipboard completions from sending input. Focus checks, held-key waits and input dispatch are bounded; failed or uncertain write completions never inject paste input or automatically replay the write. External blur does not restore focus. Explicit Escape dismissal restores the original target only while unic still owns the foreground. Target names, IDs and clipboard fingerprints remain transient host state and never enter logs or analytics.
+
+In the Quick Panel result list, rows with the same accessible name include their one-based position in the loaded results. The position follows the list order when results change and stays the same while scrolling. The panel continues to use the history ID for selection and actions.
 
 macOS uses a nonactivating mygo panel, Accessibility-gated CoreGraphics input, and NSRunningApplication identity. The original application remains frontmost while the panel receives keystrokes. Hiding the panel relinquishes keyboard focus. Windows uses process/window identity and SendInput. It requests target activation while the panel still owns the foreground, then hides the panel and verifies the target again before sending input. The panel shows a paste failure and retains a failure that occurred after hiding for the next opening. Windows restores only a minimized target and preserves the size and placement of a visible target when returning focus. Linux X11 uses checked XGB/XTest requests and EWMH activation. Linux Wayland retains the mygo portal shortcut and Copy (including windowless selection serving after dismissal), and supports automatic paste via compositor-managed focus return plus pure-Go input injection: `zwp_virtual_keyboard_v1` (with standard `libxkbcommon` XKB keymap) on compositors that advertise `zwp_virtual_keyboard_manager_v1` (Niri, Hyprland, Sway, River, Labwc), or `org.freedesktop.portal.RemoteDesktop` (with `persist_mode=2` and a profile-scoped 0600 `restore_token`) on GNOME/KDE and other portal desktops; when neither mechanism is available, consent is declined, or the panel was opened from `unic` itself, Wayland falls back to Copy. Windows ARM64 native hotkey delivery, panel foreground ownership and Escape target restoration passed in the [process receipt](../exec/desktop-process-lifecycle.md). Real-VM standalone Quick Panel and cross-app auto-paste passed on Fedora 44 Niri Wayland (`zwp_virtual_keyboard_v1`), Fedora 44 native X11 (`Xvfb +extension XTEST` + `Openbox`), and Windows 11 ARM64 (`SendInput` with maximized geometry preservation and minimized target restore), along with Fedora 44 KWin Wayland Copy/lease and macOS 26.5 VM real `NSPasteboard` on-demand activation and file-lease reclamation, in [0033 execution receipt](../exec/0033-standalone-quick-panel.md); interactive GNOME/KDE portal consent dialogs, macOS Accessibility cross-app paste, and non-US keyboard-layout acceptance remain pending. See the [system contract](../contracts/desktop-quick-panel-contract.md) and [execution receipt](../exec/desktop-quick-panel-system.md).
 

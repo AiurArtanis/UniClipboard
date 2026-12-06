@@ -816,7 +816,7 @@ func (p *quickPanelState) actions() []qpAction {
 			{"keep", "粘贴并保持面板", p.commandLabel() + "⏎", canPaste},
 			{"copy", "复制到剪贴板", p.commandLabel() + "C", available},
 			{"favorite", favorite, shortcutHint(overrides, desktopkeys.PanelFavorite), available},
-			{"delete", "删除", p.commandLabel() + "⇧⌫", available},
+			{"delete", removeLocalHistoryLabel, p.commandLabel() + "⇧⌫", available},
 			{"main", "打开主窗口", p.commandLabel() + "⇧O", true},
 			{"settings", "设置…", p.commandLabel() + ",", true},
 		}
@@ -846,7 +846,7 @@ func (p *quickPanelState) actions() []qpAction {
 	if e.favorite {
 		favorite = "取消收藏"
 	}
-	return append(rows, qpAction{"devices", "发送到设备", "", usable}, qpAction{"favorite", favorite, "", true}, qpAction{"main", "打开主窗口", p.commandLabel() + "⇧O", true}, qpAction{"delete", "删除", p.commandLabel() + "⇧⌫", true}, qpAction{"settings", "设置…", p.commandLabel() + ",", true})
+	return append(rows, qpAction{"devices", "发送到设备", "", usable}, qpAction{"favorite", favorite, "", true}, qpAction{"main", "打开主窗口", p.commandLabel() + "⇧O", true}, qpAction{"delete", removeLocalHistoryLabel, p.commandLabel() + "⇧⌫", true}, qpAction{"settings", "设置…", p.commandLabel() + ",", true})
 }
 func (p *quickPanelState) openActions() {
 	p.input.Focus()

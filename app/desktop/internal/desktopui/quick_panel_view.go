@@ -131,8 +131,24 @@ func (p *quickPanelState) renderPanel(c *ui.Context, win *mygo.Window) {
 					p.imageGrid(c, k, a)
 					first, last = p.gridTop*3, min(len(p.rows)-1, p.gridTop*3+8)
 				default:
+					titles := make(map[string]int, len(p.rows))
+					for _, e := range p.rows {
+						titles[e.title]++
+					}
+					prefix := p.tr("历史：")
+					withPosition := p.tr("%s，第 %d 项")
 					for i, e := range p.rows {
-						row := p.resultRow(c.Key(e.id), k, a, i, e, qpPending).Bounds()
+						name := prefix + e.title
+						if titles[e.title] > 1 {
+							positionedTitle := fmt.Sprintf(withPosition, e.title, i+1)
+							if titles[positionedTitle] != 0 {
+								// A literal title can already end with the position suffix.
+								name = fmt.Sprintf(p.tr("第 %d 项：%s"), i+1, name)
+							} else {
+								name = prefix + positionedTitle
+							}
+						}
+						row := p.resultRow(c.Key(e.id), k, a, i, e, name, qpPending).Bounds()
 						if row.H > 0 && viewport.H > 0 && row.Y < viewport.Y+viewport.H && row.Y+row.H > viewport.Y {
 							first, last = min(first, i), i
 						}
@@ -820,34 +836,21 @@ func qpFileExtensionBadge(e qpEntry) string {
 	return strings.ToUpper(ext)
 }
 
-func (p *quickPanelState) resultRow(c *ui.Context, k desktopkit.Kit, a qpPalette, i int, e qpEntry, staleQuery bool) ui.Element {
+func (p *quickPanelState) resultRow(c *ui.Context, k desktopkit.Kit, a qpPalette, i int, e qpEntry, accessibleName string, staleQuery bool) ui.Element {
 	selected := i == p.selected && !p.suggestFocused
 	ink, quiet := a.foreground, a.quiet
 	if selected {
 		ink = a.white
 		quiet = a.white.Alpha(.78)
 	}
-	b := ui.ButtonBase(c).Label(p.tr("历史：")+e.title).KeepFocus().FillWidth().Height(30).Shrink(0).Padding(0, 10, 0, 6).Radius(7).Row().Gap(8).AlignItems(ui.Center).TextColor(ink)
+	b := ui.ButtonBase(c).Label(accessibleName).KeepFocus().FillWidth().Height(30).Shrink(0).Padding(0, 10, 0, 6).Radius(7).Row().Gap(8).AlignItems(ui.Center).TextColor(ink)
 	if selected {
 		b.Background(a.primary)
 	} else if b.Hovered() && !p.keyboard {
 		b.Background(a.muted)
 	}
 	b.Children(func() {
-		ui.Row(c).Width(24).Shrink(0).Justify(ui.Center).Children(func() {
-			if p.quickHasImagePreview(e) {
-				if img := p.quickImage(e); img.source != nil {
-					img.element(c).Size(24, 16).Radius(3).Fit(ui.Cover)
-				} else if e.previewError != "" {
-					k.Icon(c, desktopkit.IconImage, 14).TextColor(quiet)
-				} else {
-					k.ShimmerBox(c.Key("thumb-skel"), 3).Size(24, 16)
-				}
-			} else {
-				icons := map[string]desktopkit.IconName{"文本": desktopkit.IconList, "代码": desktopkit.IconPackage, "链接": desktopkit.IconGlobe, "文件": desktopkit.IconFile, "文件夹": desktopkit.IconFolder, "富文本": desktopkit.IconList}
-				k.Icon(c, icons[e.kind], 14).TextColor(quiet)
-			}
-		})
+		p.resultRowThumbnail(c, k, e, quiet)
 		text := ui.RichText(c, qpMarkedSpans(e, p.query, selected, staleQuery, ink, quiet)...).FontSize(13 * zoomScale(p.textZoom)).Grow(1).MinWidth(0).MaxLines(1)
 		if e.kind == "代码" {
 			text.Font("monospace").FontSize(12 * zoomScale(p.textZoom))
@@ -855,15 +858,7 @@ func (p *quickPanelState) resultRow(c *ui.Context, k desktopkit.Kit, a qpPalette
 		if e.lost {
 			text.Opacity(.5)
 		}
-		if e.kind == "富文本" || e.kind == "文件" || e.kind == "文件夹" {
-			label := p.tr(e.kind)
-			if e.kind == "文件" {
-				if ext := qpFileExtensionBadge(e); ext != "" {
-					label = ext
-				}
-			}
-			ui.Text(c, label).FontSize(10.5*zoomScale(p.textZoom)).TextColor(quiet).Background(a.muted).Radius(4).Padding(1, 5).Shrink(0)
-		}
+		p.resultRowKindBadge(c, a, e, quiet)
 		if e.favorite {
 			ui.Text(c, "★").FontSize(12 * zoomScale(p.textZoom)).TextColor(p.colors.Color(c.Theme().Dark, "status-yellow-text"))
 		}
@@ -897,6 +892,41 @@ func (p *quickPanelState) resultRow(c *ui.Context, k desktopkit.Kit, a qpPalette
 	}
 	return b
 }
+
+func (p *quickPanelState) resultRowThumbnail(c *ui.Context, k desktopkit.Kit, e qpEntry, quiet ui.Color) {
+	ui.Row(c).Width(24).Shrink(0).Justify(ui.Center).Children(func() {
+		if !p.quickHasImagePreview(e) {
+			icons := map[string]desktopkit.IconName{
+				"文本": desktopkit.IconList, "代码": desktopkit.IconPackage, "链接": desktopkit.IconGlobe,
+				"文件": desktopkit.IconFile, "文件夹": desktopkit.IconFolder, "富文本": desktopkit.IconList,
+			}
+			k.Icon(c, icons[e.kind], 14).TextColor(quiet)
+			return
+		}
+		switch img := p.quickImage(e); {
+		case img.source != nil:
+			img.element(c).Size(24, 16).Radius(3).Fit(ui.Cover)
+		case e.previewError != "":
+			k.Icon(c, desktopkit.IconImage, 14).TextColor(quiet)
+		default:
+			k.ShimmerBox(c.Key("thumb-skel"), 3).Size(24, 16)
+		}
+	})
+}
+
+func (p *quickPanelState) resultRowKindBadge(c *ui.Context, a qpPalette, e qpEntry, quiet ui.Color) {
+	if e.kind != "富文本" && e.kind != "文件" && e.kind != "文件夹" {
+		return
+	}
+	label := p.tr(e.kind)
+	if e.kind == "文件" {
+		if ext := qpFileExtensionBadge(e); ext != "" {
+			label = ext
+		}
+	}
+	ui.Text(c, label).FontSize(10.5*zoomScale(p.textZoom)).TextColor(quiet).Background(a.muted).Radius(4).Padding(1, 5).Shrink(0)
+}
+
 func (p *quickPanelState) imageGrid(c *ui.Context, k desktopkit.Kit, a qpPalette) {
 	grid := ui.Column(c.Key("image-wall")).FillWidth().HandleInput(func(ev ui.InputEvent) bool {
 		if ev.Kind != ui.InputScroll {
@@ -957,6 +987,7 @@ func (p *quickPanelState) imageGrid(c *ui.Context, k desktopkit.Kit, a qpPalette
 func (p *quickPanelState) emptyView(c *ui.Context, a qpPalette) {
 	title := p.tr("还没有剪贴板历史")
 	hint := p.tr("在任意设备上复制内容，都会出现在这里。")
+	var openKeys string
 	if p.mode == "disconnected" {
 		title = p.tr("同步服务未响应")
 		hint = p.tr("本次唤起期间恢复会自动刷新列表。")
@@ -968,6 +999,8 @@ func (p *quickPanelState) emptyView(c *ui.Context, a qpPalette) {
 	} else if p.hasActiveFilter() {
 		title = p.tr("没有符合条件的内容")
 		hint = p.tr("试试其他关键词或筛选条件")
+	} else if p.mode == "history" && p.live != nil {
+		openKeys = formatShortcutBindings(configuredPanelBindings(p.live.d.live.config.Config.Desktop))
 	}
 	ui.Column(c).FillWidth().MinHeight(220).Gap(10).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, title).Role(ui.RoleHeading).FontSize(15 * zoomScale(p.textZoom)).Bold()
@@ -992,8 +1025,9 @@ func (p *quickPanelState) emptyView(c *ui.Context, a qpPalette) {
 				}
 			}
 			ui.Button(c, p.tr("清空筛选")).KeepFocus().OnClick(func() { p.clear(); p.input.Focus() })
-		} else {
-			ui.Text(c, p.tr("随时唤起  ")+p.commandLabel()+"Ctrl+V").FontSize(12 * zoomScale(p.textZoom)).TextColor(a.quiet)
+		} else if openKeys != "" {
+			ui.Text(c, fmt.Sprintf(p.tr("%s 已设为打开快捷面板的快捷键"), openKeys)).
+				FillWidth().Wrap().TextAlign(ui.Center).FontSize(12 * zoomScale(p.textZoom)).TextColor(a.quiet)
 		}
 	})
 }

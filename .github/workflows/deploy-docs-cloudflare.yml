@@ -30,6 +30,7 @@ permissions:
 
 jobs:
   deploy:
+    if: github.repository == 'UniClipboard/UniClipboard'
     runs-on: ubuntu-latest
     defaults:
       run:

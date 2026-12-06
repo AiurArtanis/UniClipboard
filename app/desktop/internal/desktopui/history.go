@@ -20,6 +20,8 @@ import (
 	"github.com/uniclipboard/unic/app/desktop/internal/desktopkit"
 )
 
+const removeLocalHistoryLabel = "从本机历史移除"
+
 var (
 	easeHistorySlider = ui.CubicBezier(.32, .72, 0, 1)
 	easeHistoryStage  = ui.CubicBezier(.22, 1, .36, 1)
@@ -1108,7 +1110,7 @@ func (d *viewState) historyItemMenu(ids []string) []desktopkit.MenuEntry {
 	}
 	entries = append(entries,
 		desktopkit.MenuSeparator("sep"),
-		desktopkit.MenuEntry{ID: "delete", Label: d.tr("删除"), Icon: desktopkit.IconDelete, Destructive: true, Disabled: len(ids) == 0},
+		desktopkit.MenuEntry{ID: "delete", Label: d.tr(removeLocalHistoryLabel), Icon: desktopkit.IconDelete, Destructive: true, Disabled: len(ids) == 0},
 	)
 	return entries
 }
@@ -1153,7 +1155,7 @@ func (d *viewState) sourceApplication(c *ui.Context, k desktopkit.Kit, v entry) 
 
 func (d *viewState) detail(c *ui.Context, k desktopkit.Kit) {
 	if ids := d.list.Selection(); len(ids) > 1 {
-		k.ContentUnavailable(c, desktopkit.ContentUnavailableProps{Icon: desktopkit.IconCopy, Title: fmt.Sprintf(d.tr("已选择 %d 项"), len(ids)), Description: d.tr("通过工具栏置顶或删除所选历史。")}, nil)
+		k.ContentUnavailable(c, desktopkit.ContentUnavailableProps{Icon: desktopkit.IconCopy, Title: fmt.Sprintf(d.tr("已选择 %d 项"), len(ids)), Description: d.tr("打开所选条目的菜单，即可收藏或从本机历史移除。")}, nil)
 		return
 	}
 	v := d.current()
@@ -1172,7 +1174,6 @@ func (d *viewState) detail(c *ui.Context, k desktopkit.Kit) {
 		desktopkit.ApplyDetailSwitchMotion(detailScroll, ds1P)
 		detailScroll.Children(func() {
 			ui.Column(c).Padding(4, 24, 88).Gap(16).Children(func() {
-				// Main-toolbar actions own pin/delete on every platform.
 				k.DetailHeader(c, desktopkit.DetailHeaderProps{}, func() {
 					k.KindBadge(c, desktopkit.KindBadgeProps{Kind: v.kind, Label: d.tr(kindName(v.kind)), Variant: desktopkit.KindPill})
 					ui.Row(c.Key("provenance")).Grow(1).MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -1679,7 +1680,7 @@ func (d *viewState) gridDetailDrawer(c *ui.Context, k desktopkit.Kit, items []en
 				}
 
 				delBtn := ui.ButtonBase(c.Key("drawer-del")).Size(28, 28).Radius(7).Center().
-					Label(d.tr("删除")).Tooltip(d.tr("删除"))
+					Label(d.tr(removeLocalHistoryLabel)).Tooltip(d.tr(removeLocalHistoryLabel))
 				delCol := k.Color("text-secondary")
 				if delBtn.Hovered() {
 					delBtn.Background(k.Color("text-error-primary").Alpha(.1))
@@ -1765,7 +1766,7 @@ func (d *viewState) renderDetailActionDock(c *ui.Context, k desktopkit.Kit, v *e
 	}
 	moreItems = append(moreItems,
 		desktopkit.MenuEntry{ID: "tags", Label: d.tr("管理标签"), Icon: desktopkit.IconTag},
-		desktopkit.MenuEntry{ID: "delete", Label: d.tr("删除"), Icon: desktopkit.IconDelete, Destructive: true},
+		desktopkit.MenuEntry{ID: "delete", Label: d.tr(removeLocalHistoryLabel), Icon: desktopkit.IconDelete, Destructive: true},
 	)
 
 	var transfer desktopkit.ActionDockTransfer

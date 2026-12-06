@@ -153,6 +153,16 @@ func formatShortcutBindings(values []string) string {
 	return strings.Join(labels, " / ")
 }
 
+func configuredPanelBindings(desktop localconfig.Desktop) []string {
+	if keys, exists := desktop.Shortcuts[desktopkeys.TogglePanel]; exists {
+		return keys
+	}
+	if preset := desktop.QuickPanelShortcutForPlatform(); preset != "" {
+		return []string{preset}
+	}
+	return nil
+}
+
 func shortcutHint(overrides map[string][]string, id string) string {
 	for _, action := range desktopkeys.ActionsForPlatform() {
 		if action.ID == id {
@@ -318,7 +328,6 @@ type shortcutEditor struct {
 
 func (d *viewState) editShortcuts(c *ui.Context, k desktopkit.Kit, cfg *localconfig.Config) bool {
 	editor := &d.shortcutEditor
-	panelPreset := cfg.Desktop.QuickPanelShortcutForPlatform()
 	changed := false
 	for _, scope := range []struct{ id, title string }{
 		{desktopkeys.Global, "全局快捷键"}, {desktopkeys.Window, "主窗口"}, {desktopkeys.History, "历史记录"}, {desktopkeys.Panel, "快捷面板"},
@@ -329,8 +338,8 @@ func (d *viewState) editShortcuts(c *ui.Context, k desktopkit.Kit, cfg *localcon
 					continue
 				}
 				keys := desktopkeys.Bindings(cfg.Desktop.Shortcuts, action)
-				if _, ok := cfg.Desktop.Shortcuts[action.ID]; !ok && action.ID == desktopkeys.TogglePanel && panelPreset != "" {
-					keys = []string{panelPreset}
+				if action.ID == desktopkeys.TogglePanel {
+					keys = configuredPanelBindings(cfg.Desktop)
 				}
 				k.SettingsRow(c.Key(action.ID), desktopkit.SettingsRowProps{Label: d.tr(action.Label)}, nil, func() {
 					caption := formatShortcutBindings(keys)

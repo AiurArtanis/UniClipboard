@@ -2,11 +2,13 @@ package desktopui
 
 import (
 	"context"
+	"fmt"
 	"image/png"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -415,7 +417,7 @@ func TestHistoryItemContextMenu(t *testing.T) {
 			}
 			tt.RightClickAt(target.Bounds.X+target.Bounds.W/2, target.Bounds.Y+target.Bounds.H/2)
 			tt.Advance(200 * time.Millisecond)
-			for _, lbl := range []string{"复制", "收藏", "发送到", "删除"} {
+			for _, lbl := range []string{"复制", "收藏", "发送到", "从本机历史移除"} {
 				if !tt.HasText(lbl) {
 					t.Fatalf("BoardUI context menu missing %q", lbl)
 				}
@@ -442,7 +444,7 @@ func TestHistoryItemContextMenu(t *testing.T) {
 				t.Fatal("context menu copy did not trigger copy notice")
 			}
 			tt.RightClickAt(target.Bounds.X+target.Bounds.W/2, target.Bounds.Y+target.Bounds.H/2)
-			if err := tt.Click("删除"); err != nil {
+			if err := tt.Click("从本机历史移除"); err != nil {
 				t.Fatalf("click delete from context menu: %v", err)
 			}
 			if d.confirm == "" {
@@ -484,6 +486,29 @@ func TestHistoryItemContextMenuSuppressesHoverQuickCopy(t *testing.T) {
 				_, ok := tt.AccessByRole(ui.RoleMenuItem, "复制")
 				return ok
 			}
+			assertMenuWithoutQuickCopy := func(phase string) {
+				t.Helper()
+				if !hasMenu() {
+					t.Fatalf("%s: expected context menu", phase)
+				}
+				if hasQuickCopy() {
+					t.Errorf("%s: quick-copy visible while context menu is open", phase)
+				}
+			}
+			rightClick := func(x, y float32) {
+				t.Helper()
+				tt.PressButton(1, x, y)
+				// mygo opens context menus on release on Windows, and on press elsewhere.
+				if runtime.GOOS == "windows" {
+					if hasMenu() {
+						t.Fatal("right-click press opened the menu before release")
+					}
+				} else {
+					assertMenuWithoutQuickCopy("right-click press")
+				}
+				tt.ReleaseButton(1, x, y)
+				assertMenuWithoutQuickCopy("right-click release")
+			}
 
 			// Hover shows quick-copy button.
 			tt.Move(cx, cy)
@@ -491,49 +516,22 @@ func TestHistoryItemContextMenuSuppressesHoverQuickCopy(t *testing.T) {
 				t.Fatal("expected quick-copy button on hover before right-click")
 			}
 
-			// Right-click opens context menu and suppresses hover quick-copy across all enter frames.
-			tt.PressButton(1, cx, cy)
-			if !hasMenu() {
-				t.Fatal("expected context menu after right-click press")
-			}
-			if hasQuickCopy() {
-				t.Error("quick-copy still visible on right-click press while menu open")
-			}
-			tt.ReleaseButton(1, cx, cy)
-			if hasQuickCopy() {
-				t.Error("quick-copy still visible on right-click release while menu open")
-			}
+			// Check suppression from the opening event through the entire enter animation.
+			rightClick(cx, cy)
 			for i := 0; i < 10; i++ {
 				tt.Advance(16 * time.Millisecond)
-				if hasQuickCopy() {
-					t.Errorf("right-click #1 frame %d: quick-copy flashed while menu open", i+1)
-				}
+				assertMenuWithoutQuickCopy(fmt.Sprintf("first opening frame %d", i+1))
 			}
 
 			// Moving pointer onto the card outside the menu panel must not flash quick-copy.
 			tt.Move(target.Bounds.X+10, cy)
-			if hasQuickCopy() {
-				t.Error("quick-copy appeared on pointer move while menu open")
-			}
+			assertMenuWithoutQuickCopy("pointer move outside popup")
 
-			// Re-right-clicking at another point on the card must not flash quick-copy.
-			nx, ny := target.Bounds.X+24, cy
-			tt.PressButton(1, nx, ny)
-			if hasQuickCopy() {
-				t.Error("quick-copy flashed on second right-click press")
-			}
-			tt.ReleaseButton(1, nx, ny)
-			if hasQuickCopy() {
-				t.Error("quick-copy flashed on second right-click release")
-			}
-			if !hasMenu() {
-				t.Error("expected context menu open after second right-click")
-			}
+			// Reopen the menu at a different point on the card.
+			rightClick(target.Bounds.X+24, cy)
 			for i := 0; i < 10; i++ {
 				tt.Advance(16 * time.Millisecond)
-				if hasQuickCopy() {
-					t.Errorf("right-click #2 frame %d: quick-copy flashed while menu open", i+1)
-				}
+				assertMenuWithoutQuickCopy(fmt.Sprintf("second opening frame %d", i+1))
 			}
 
 			// Closing the menu restores hover quick-copy.

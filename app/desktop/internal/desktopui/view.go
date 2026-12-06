@@ -499,7 +499,7 @@ func (d *viewState) requestDelete(ids []string) {
 	if len(ids) == 0 {
 		return
 	}
-	d.confirm, d.confirmID = fmt.Sprintf(d.tr("删除 %d 条历史？"), len(ids)), ""
+	d.confirm, d.confirmID = fmt.Sprintf(d.tr("从本机历史移除 %d 条记录？"), len(ids)), ""
 	d.confirmEntries = slices.Clone(ids)
 }
 

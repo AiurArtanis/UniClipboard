@@ -38,7 +38,7 @@ Read the [Introduction](https://fumadocs.dev/docs/mdx) for further details.
 
 ### Cloudflare Workers 部署
 
-站点使用 OpenNext Cloudflare 适配器运行在 Cloudflare Workers。GitHub Actions 工作流在 `main` 分支收到 `docs-site/**` 变更后构建并部署 Worker，也支持手动运行。仓库需要设置 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 两个 Actions Secrets。本地预览运行 `bun run cf:preview`；本机手动部署运行 `bun run cf:deploy`。
+站点使用 OpenNext Cloudflare 适配器运行在 Cloudflare Workers。上游仓库 `UniClipboard/UniClipboard` 的 GitHub Actions 工作流在 `main` 分支收到 `docs-site/**` 变更后构建并部署 Worker，也支持手动运行。Fork 会跳过部署任务。仓库需要设置 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID` 两个 Actions Secrets。本地预览运行 `bun run cf:preview`；本机手动部署运行 `bun run cf:deploy`。
 
 `wrangler.jsonc` 定义 Worker 名称、静态资源目录、兼容日期和 `docs.uniclipboard.app` 的 Custom Domain。GitHub Actions 部署时会将该域名路由到 `uc-docs` Worker。
 
