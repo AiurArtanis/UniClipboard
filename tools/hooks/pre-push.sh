@@ -2,11 +2,13 @@
 set -euo pipefail
 
 common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+root=$(git rev-parse --show-toplevel)
 
 check_commit() (
-    local commit=$1 snapshot
+    local commit=$1
     snapshot=$(mktemp -d "${TMPDIR:-/tmp}/unic-pre-push.XXXXXX")
-    trap 'git --git-dir="$common_dir" worktree remove --force "$snapshot"' EXIT
+    # Windows cannot remove the snapshot while the hook's working directory is inside it.
+    trap 'cd "$root" && git --git-dir="$common_dir" worktree remove --force "$snapshot"' EXIT
     git -c core.hooksPath=/dev/null worktree add --quiet --detach "$snapshot" "$commit"
 
     while IFS= read -r var; do
